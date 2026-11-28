@@ -1,0 +1,81 @@
+#!/bin/sh
+# Start Yarr (or run a Yarr CLI invocation); /init drops to the run user
+# during container boot, and dsu drops root under direct podman exec.
+
+if [ "$(id -u)" -eq 0 ]; then
+    run_user="${DAEMONLESS_USER:-bsd}"
+    run_home=$(getent passwd "${run_user}" | cut -d: -f6)
+    export HOME="${run_home:-/config}" USER="${run_user}" LOGNAME="${run_user}"
+    exec dsu "${run_user}" "$0" "$@"
+fi
+
+export HOME=/config
+export YARR_ADDR="${YARR_ADDR:-0.0.0.0:7070}"
+
+# Default to /config/yarr.db, or /data/yarr.db if a Linux Docker /data volume
+# was mounted directly over the /data symlink.
+if [ -z "${YARR_DB:-}" ]; then
+    if [ -d /data ] && [ ! -L /data ]; then
+        export YARR_DB="/data/yarr.db"
+    else
+        export YARR_DB="/config/yarr.db"
+    fi
+fi
+
+mkdir -p /config
+cd /config || exit 1
+
+# Seed a default feed on brand-new SQLite databases (never touches existing or
+# migrated databases). Set YARR_DEFAULT_FEED="" to disable.
+seed_default_feed() {
+    feed_url="$1"
+    port="${YARR_ADDR##*:}"
+    case "${port}" in
+        ''|*[!0-9]*) port=7070 ;;
+    esac
+    base="${YARR_BASE:-}"
+    case "${base}" in
+        /*) base="${base%/}" ;;
+        '') ;;
+        *) base="/${base%/}" ;;
+    esac
+
+    i=0
+    while [ "$i" -lt 30 ]; do
+        if fetch -qo /dev/null -T 2 "http://127.0.0.1:${port}${base}/" 2>/dev/null; then
+            body=$(printf '{"url":"%s"}' "${feed_url}")
+            len=$(printf '%s' "${body}" | wc -c | tr -d ' ')
+            auth_hdr=""
+            if [ -n "${YARR_AUTH:-}" ]; then
+                b64=$(printf '%s' "${YARR_AUTH}" | b64encode -r - | tr -d '\r\n')
+                auth_hdr=$(printf 'Authorization: Basic %s\r\n' "${b64}")
+            fi
+            printf 'POST %s/api/feeds HTTP/1.1\r\nHost: 127.0.0.1:%s\r\nContent-Type: application/json\r\nContent-Length: %s\r\n%sConnection: close\r\n\r\n%s' \
+                "${base}" "${port}" "${len}" "${auth_hdr}" "${body}" \
+                | nc -w 10 127.0.0.1 "${port}" >/dev/null 2>&1 || true
+            return 0
+        fi
+        i=$((i + 1))
+        sleep 1
+    done
+}
+
+is_version_cmd=0
+for arg in "$@"; do
+    case "${arg}" in
+        -version|--version|-h|-help|--help) is_version_cmd=1 ;;
+    esac
+done
+
+if [ "${is_version_cmd}" -eq 0 ] && [ -n "${YARR_DEFAULT_FEED:-}" ]; then
+    case "${YARR_DB}" in
+        postgres://*|postgresql://*) ;;
+        *)
+            if [ ! -f "${YARR_DB}" ]; then
+                seed_default_feed "${YARR_DEFAULT_FEED}" &
+            fi
+            ;;
+    esac
+fi
+
+exec /usr/local/bin/yarr "$@"
