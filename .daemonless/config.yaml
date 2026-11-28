@@ -1,0 +1,23 @@
+# dbuild configuration file
+# Full reference: https://github.com/daemonless/dbuild
+
+icon: ':material-rss:'
+
+build:
+  architectures:
+    - amd64
+    - aarch64
+  variants:
+    - tag: latest
+      containerfile: Containerfile
+      default: true
+
+cit:
+  mode: screenshot
+  port: 7070
+  health: /
+  screenshot: /
+  screenshot_wait: 8
+  ssim_threshold: 0.70
+  edge_threshold: 0.001
+  ready: "starting server at"

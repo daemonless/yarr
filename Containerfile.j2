@@ -1,0 +1,92 @@
+ARG BASE_VERSION=15.1
+FROM ghcr.io/daemonless/base-exec:${BASE_VERSION} AS builder
+
+ARG APP_VERSION=""
+ARG UPSTREAM_URL="https://api.github.com/repos/nkanaev/yarr/releases/latest"
+ARG UPSTREAM_JQ=".tag_name"
+
+ENV HOME=/tmp/build-home
+
+RUN pkg update && \
+    pkg install -y \
+        FreeBSD-clang FreeBSD-clibs-dev FreeBSD-runtime-dev \
+        go126 node24 npm-node24 git-lite ca_root_nss && \
+    pkg clean -ay && \
+    rm -rf /var/cache/pkg/* /var/db/pkg/repos/*
+
+RUN set -eux; \
+    mkdir -p "${HOME}" /out; \
+    VERSION="${APP_VERSION}"; \
+    if [ -z "${VERSION}" ]; then \
+        VERSION=$(fetch -qo - "${UPSTREAM_URL}" | jq -r "${UPSTREAM_JQ}"); \
+    fi; \
+    test -n "${VERSION}" && [ "${VERSION}" != "null" ]; \
+    CLEAN_VER="${VERSION#v}"; \
+    git clone --depth 1 --branch "${VERSION}" https://github.com/nkanaev/yarr.git /src; \
+    GITHASH=$(git -C /src rev-parse --short=8 HEAD); \
+    cd /src; \
+    npm ci; \
+    npm run build -- --minify; \
+    CGO_ENABLED=1 go126 build \
+      -trimpath \
+      -tags "sqlite_foreign_keys sqlite_json sqlite_fts5" \
+      -ldflags="-s -w -X 'main.Version=${VERSION}' -X 'main.GitHash=${GITHASH}'" \
+      -o /out/yarr \
+      ./cmd/yarr; \
+    chmod 0755 /out/yarr; \
+    printf '%s\n' "${CLEAN_VER}" > /out/version; \
+    chmod 0644 /out/version
+
+FROM ghcr.io/daemonless/base-exec:${BASE_VERSION}
+
+ARG FREEBSD_ARCH=amd64
+ARG PACKAGES="ca_root_nss"
+ARG UPSTREAM_URL="https://api.github.com/repos/nkanaev/yarr/releases/latest"
+ARG UPSTREAM_JQ=".tag_name"
+ARG HEALTHCHECK_ENDPOINT="http://127.0.0.1:7070/"
+
+ENV HEALTHCHECK_URL="${HEALTHCHECK_ENDPOINT}" \
+    YARR_ADDR="0.0.0.0:7070" \
+    YARR_DEFAULT_FEED="https://bsdfeed.seuros.net/atom.xml"
+
+LABEL org.opencontainers.image.title="{{ title }}" \
+      org.opencontainers.image.description="{{ description }}" \
+      org.opencontainers.image.source="{{ repo_url }}" \
+      org.opencontainers.image.url="{{ web_url }}" \
+      org.opencontainers.image.documentation="https://nkanaev.github.io/yarr/" \
+      org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.vendor="daemonless" \
+      org.opencontainers.image.authors="daemonless" \
+      io.daemonless.category="{{ category }}" \
+{%- if ports %}
+      io.daemonless.port="{{ ports[0].port }}" \
+{%- endif %}
+{%- if volumes %}
+      io.daemonless.volumes="{{ volumes | map(attribute='path') | join(',') }}" \
+{%- endif %}
+      io.daemonless.arch="${FREEBSD_ARCH}" \
+      io.daemonless.upstream-url="${UPSTREAM_URL}" \
+      io.daemonless.upstream-jq="${UPSTREAM_JQ}" \
+      io.daemonless.healthcheck-url="${HEALTHCHECK_ENDPOINT}" \
+      io.daemonless.packages="${PACKAGES}"
+
+# Install root certificates for fetching HTTPS Atom and RSS feeds
+RUN pkg update && \
+    pkg install -y ${PACKAGES} && \
+    pkg clean -ay && \
+    rm -rf /var/cache/pkg/* /var/db/pkg/repos/*
+
+COPY --from=builder /out/yarr /usr/local/bin/yarr
+COPY --from=builder /out/version /app/version
+
+COPY root/ /
+RUN chmod +x /daemonless/libexec/yarr && \
+    mkdir -p /config && \
+    chown -R bsd:bsd /config && \
+    ln -s /config /data
+
+WORKDIR /config
+CMD ["/daemonless/libexec/yarr"]
+
+EXPOSE 7070
+VOLUME /config

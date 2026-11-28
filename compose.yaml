@@ -1,0 +1,88 @@
+name: yarr
+
+x-daemonless:
+  title: "Yarr"
+  icon: ":material-rss:"
+  category: "Productivity"
+  description: "Yet another RSS reader: lightweight, single-binary self-hosted web-based feed aggregator."
+  upstream_url: "https://github.com/nkanaev/yarr"
+  web_url: "https://nkanaev.github.io/yarr/"
+  user: "bsd"
+  mlock: false
+  appjail: true
+  cli: [yarr]
+  community: "Discord:https://discord.gg/Kb9tkhecZT"
+
+  docs:
+    env:
+      PUID: "User ID for the application process"
+      PGID: "Group ID for the application process"
+      TZ: "Timezone for the container"
+      YARR_AUTH:
+        desc: "Optional login credentials in username:password format"
+        secret: true
+        optional: true
+        level: primary
+      YARR_AUTHFILE:
+        desc: "Path to a file containing username:password (takes precedence over YARR_AUTH)"
+        optional: true
+        level: advanced
+      YARR_DEFAULT_FEED:
+        desc: "Feed URL seeded automatically on first start with a new SQLite database (default https://bsdfeed.seuros.net/atom.xml; set empty to disable)"
+        optional: true
+        level: options
+      YARR_DB:
+        desc: "SQLite database path (default /config/yarr.db) or PostgreSQL connection URL"
+        optional: true
+        level: options
+      YARR_BASE:
+        desc: "Optional URL path prefix when serving behind a subpath reverse proxy (for example /news)"
+        optional: true
+        level: advanced
+      YARR_CLIENT_TIMEOUT:
+        desc: "Overall HTTP timeout for feed fetches (for example 30s or 2m)"
+        optional: true
+        level: advanced
+    volumes:
+      /config: "Persistent Yarr SQLite database (/config/yarr.db)"
+    ports:
+      7070: "Web UI and Fever API"
+
+  notes: |
+    ## First start and BSD feeds
+
+    On first start with a new SQLite database, Yarr automatically subscribes to
+    Planet BSD (`https://bsdfeed.seuros.net/atom.xml`). Set `YARR_DEFAULT_FEED`
+    to another feed URL or empty (`""`) to disable seeding. You can also import
+    the full Planet BSD source list from `https://bsdfeed.seuros.net/opml.xml`.
+
+    ## Migrating from Linux Docker (`nkanaev/yarr`)
+
+    Mount your existing `yarr-data` volume containing `yarr.db` to `/config`
+    (or keep mounting it at `/data` — `/data` is symlinked to `/config` and
+    direct `/data` mounts are auto-detected). Existing `YARR_DB`, `YARR_AUTH`,
+    `YARR_AUTHFILE`, `YARR_BASE`, and `YARR_CLIENT_TIMEOUT` variables and
+    command flags work identically.
+
+    ## PostgreSQL backend
+
+    To use PostgreSQL instead of SQLite, set `YARR_DB` to your PostgreSQL
+    connection string (for example
+    `postgres://dbuser:dbpass@postgres:5432/dbname?sslmode=disable`).
+
+services:
+  yarr:
+    image: ghcr.io/daemonless/yarr:latest
+    container_name: yarr
+    restart: unless-stopped
+
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=UTC
+
+    volumes:
+      - /path/to/containers/yarr:/config
+
+    ports:
+      - "7070:7070"
