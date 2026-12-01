@@ -10,7 +10,7 @@ ENV HOME=/tmp/build-home
 RUN pkg update && \
     pkg install -y \
         FreeBSD-clang FreeBSD-clibs-dev FreeBSD-runtime-dev \
-        go126 node24 npm-node24 git-lite ca_root_nss && \
+        go127 node24 npm-node24 git-lite ca_root_nss && \
     pkg clean -ay && \
     rm -rf /var/cache/pkg/* /var/db/pkg/repos/*
 
@@ -27,7 +27,7 @@ RUN set -eux; \
     cd /src; \
     npm ci; \
     npm run build -- --minify; \
-    CGO_ENABLED=1 go126 build \
+    CGO_ENABLED=1 go127 build \
       -trimpath \
       -tags "sqlite_foreign_keys sqlite_json sqlite_fts5" \
       -ldflags="-s -w -X 'main.Version=${VERSION}' -X 'main.GitHash=${GITHASH}'" \
