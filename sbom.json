@@ -1,11 +1,11 @@
 {
-  "generated": "2026-12-16T10:58:29Z",
+  "generated": "2026-12-24T16:10:59Z",
   "image": "yarr",
   "tags": {
     "latest-amd64": {
-      "app_version": "2.9",
+      "app_version": "3.0",
       "arch": "amd64",
-      "generated": "2026-12-16T10:57:51Z",
+      "generated": "2026-12-24T16:10:20Z",
       "packages": {
         "dotnet": [],
         "freebsd": [
@@ -299,22 +299,22 @@
           {
             "name": "github.com/mattn/go-sqlite3",
             "purl": "",
-            "version": "v1.14.24"
+            "version": "v1.14.55"
           },
           {
             "name": "github.com/nkanaev/yarr",
             "purl": "",
-            "version": "v0.0.0-20260907093043-4600a53a0294"
+            "version": "v0.0.0-20261223213242-1fe1afe0c7f5"
           },
           {
             "name": "golang.org/x/net",
             "purl": "",
-            "version": "v0.56.0"
+            "version": "v0.65.0"
           },
           {
             "name": "golang.org/x/text",
             "purl": "",
-            "version": "v0.38.0"
+            "version": "v0.45.0"
           },
           {
             "name": "stdlib",
