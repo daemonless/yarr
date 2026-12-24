@@ -4,7 +4,7 @@
 # Source: Containerfile.j2
 # --------------------------------------------------------------------------
 
-ARG BASE_VERSION=15.1
+ARG BASE_VERSION=15
 FROM ghcr.io/daemonless/base-exec:${BASE_VERSION} AS builder
 
 ARG APP_VERSION=""
@@ -32,7 +32,7 @@ RUN set -eux; \
     GITHASH=$(git -C /src rev-parse --short=8 HEAD); \
     cd /src; \
     npm ci; \
-    npm run build -- --minify; \
+    (cd src/assets && go127 run bundle.go); \
     CGO_ENABLED=1 go127 build \
       -trimpath \
       -tags "sqlite_foreign_keys sqlite_json sqlite_fts5" \
