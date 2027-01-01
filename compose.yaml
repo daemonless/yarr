@@ -3,7 +3,7 @@ name: yarr
 x-daemonless:
   title: "Yarr"
   icon: ":material-rss:"
-  category: "Productivity"
+  category: "Productivity & Docs"
   description: "Yet another RSS reader: lightweight, single-binary self-hosted web-based feed aggregator."
   upstream_url: "https://github.com/nkanaev/yarr"
   web_url: "https://nkanaev.github.io/yarr/"
